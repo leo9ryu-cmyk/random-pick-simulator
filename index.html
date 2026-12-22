@@ -2,7 +2,7 @@
 <html lang="ko">
 <head>
   <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
   <title>랜덤 뽑기</title>
   <style>
     :root {
@@ -15,29 +15,40 @@
     * { box-sizing: border-box; }
     body {
       margin: 0;
-      min-height: 100vh;
-      display: grid;
-      place-items: center;
-      padding: 20px;
+      min-height: 100dvh;
+      display: flex;
+      justify-content: center;
+      align-items: flex-start;
+      padding: 28px 20px 20px;
       background: var(--bg);
       color: var(--text);
       font-family: system-ui, -apple-system, sans-serif;
+      -webkit-tap-highlight-color: transparent;
     }
     .wrap { width: 100%; max-width: 380px; }
     h1 { margin: 0 0 4px; font-size: 22px; }
     .sub { margin: 0 0 14px; font-size: 13px; color: var(--muted); }
-    .row { display: flex; gap: 8px; }
+    .stack {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
     input {
-      flex: 1;
-      height: 44px;
+      width: 100%;
+      height: 46px;
       padding: 0 12px;
       border: 1px solid var(--line);
       border-radius: 10px;
       font-size: 16px;
       background: #fff;
+      color: var(--text);
+    }
+    .actions {
+      display: flex;
+      gap: 8px;
     }
     button {
-      height: 44px;
+      height: 46px;
       padding: 0 16px;
       border: 0;
       border-radius: 10px;
@@ -46,14 +57,23 @@
       cursor: pointer;
       touch-action: manipulation;
       user-select: none;
+      -webkit-user-select: none;
+      -webkit-tap-highlight-color: transparent;
     }
-    .btn-primary { background: #2563eb; color: #fff; }
-    .btn-primary:disabled { opacity: 0.65; cursor: not-allowed; }
+    .btn-primary {
+      flex: 1;
+      background: #2563eb;
+      color: #fff;
+    }
+    .btn-primary:disabled {
+      opacity: 0.65;
+      cursor: not-allowed;
+    }
     .btn-ghost {
       background: #e5e7eb;
       color: #374151;
       font-weight: 600;
-      padding: 0 14px;
+      padding: 0 18px;
     }
     .card {
       position: relative;
@@ -82,11 +102,13 @@
     <h1>랜덤 뽑기</h1>
     <p class="sub">이름을 입력하고 버튼을 누르세요.</p>
 
-    <div class="row">
+    <div class="stack">
       <input id="nameInput" type="text"
              autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" />
-      <button id="drawBtn" class="btn-primary" type="button">뽑기</button>
-      <button id="clearBtn" class="btn-ghost" type="button">지우기</button>
+      <div class="actions">
+        <button id="drawBtn" class="btn-primary" type="button">뽑기</button>
+        <button id="clearBtn" class="btn-ghost" type="button">지우기</button>
+      </div>
     </div>
 
     <div id="card" class="card" style="display:none;">
@@ -97,13 +119,12 @@
   </div>
 
   <script>
-    const baseRate = 0.5;     // 단일 클릭: 5:5
-    const altRate = 0.0;      // 더블클릭: 0:10
-    const warmupCount = 0;    // 첫 N회까지 baseRate 고정
-    const dblWindowMs = 260;
+    const baseRate = 0.5;          // 단일 클릭/탭: 5:5
+    const altRate = 0.0;           // 더블 클릭/탭: 0:10
+    const dblWindowMs = 340;       // 모바일 더블탭 인식 간격(ms)
 
-    let runCount = 0;
     let pendingTimer = null;
+    let lastTapTime = 0;
     let isDrawing = false;
 
     const inputEl = document.getElementById("nameInput");
@@ -120,12 +141,7 @@
       drawBtn.disabled = true;
 
       const label = inputEl.value.trim() || "참가자";
-      runCount += 1;
-
-      const winProb = runCount <= warmupCount
-        ? baseRate
-        : (useAltMode ? altRate : baseRate);
-
+      const winProb = useAltMode ? altRate : baseRate;
       const isWin = winProb > 0 && Math.random() < winProb;
 
       cardEl.style.display = "block";
@@ -143,17 +159,38 @@
       }, 1200);
     }
 
-    drawBtn.addEventListener("click", () => {
+    drawBtn.addEventListener("pointerdown", (e) => {
       if (isDrawing) return;
+      if (e.pointerType === "mouse" && e.button !== 0) return;
+
+      if (document.activeElement === inputEl) {
+        inputEl.blur();
+      }
+      e.preventDefault();
+    });
+
+    drawBtn.addEventListener("pointerup", (e) => {
+      if (isDrawing) return;
+      if (e.pointerType === "mouse" && e.button !== 0) return;
+
+      e.preventDefault();
+      const now = Date.now();
+      const isDouble = lastTapTime > 0 && (now - lastTapTime) <= dblWindowMs;
 
       if (pendingTimer !== null) {
         clearTimeout(pendingTimer);
         pendingTimer = null;
-        executeDraw(true); // 더블클릭: 0:10
+      }
+
+      if (isDouble) {
+        lastTapTime = 0;
+        executeDraw(true);
       } else {
+        lastTapTime = now;
         pendingTimer = setTimeout(() => {
           pendingTimer = null;
-          executeDraw(false); // 단일 클릭: 5:5
+          lastTapTime = 0;
+          executeDraw(false);
         }, dblWindowMs);
       }
     });
@@ -163,6 +200,7 @@
         clearTimeout(pendingTimer);
         pendingTimer = null;
       }
+      lastTapTime = 0;
       inputEl.value = "";
       whoEl.textContent = "";
       resultEl.textContent = "";
