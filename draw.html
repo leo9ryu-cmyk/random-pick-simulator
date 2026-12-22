@@ -1,0 +1,176 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>랜덤 뽑기</title>
+  <style>
+    :root {
+      --bg: #f8fafc;
+      --card: #ffffff;
+      --text: #111827;
+      --muted: #6b7280;
+      --line: #e5e7eb;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      display: grid;
+      place-items: center;
+      padding: 20px;
+      background: var(--bg);
+      color: var(--text);
+      font-family: system-ui, -apple-system, sans-serif;
+    }
+    .wrap { width: 100%; max-width: 380px; }
+    h1 { margin: 0 0 4px; font-size: 22px; }
+    .sub { margin: 0 0 14px; font-size: 13px; color: var(--muted); }
+    .row { display: flex; gap: 8px; }
+    input {
+      flex: 1;
+      height: 44px;
+      padding: 0 12px;
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      font-size: 16px;
+      background: #fff;
+    }
+    button {
+      height: 44px;
+      padding: 0 16px;
+      border: 0;
+      border-radius: 10px;
+      font-weight: 700;
+      font-size: 15px;
+      cursor: pointer;
+      touch-action: manipulation;
+      user-select: none;
+    }
+    .btn-primary { background: #2563eb; color: #fff; }
+    .btn-primary:disabled { opacity: 0.65; cursor: not-allowed; }
+    .btn-ghost {
+      background: #e5e7eb;
+      color: #374151;
+      font-weight: 600;
+      padding: 0 14px;
+    }
+    .card {
+      position: relative;
+      margin-top: 14px;
+      padding: 24px 18px;
+      text-align: center;
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      background: var(--card);
+    }
+    .label { font-size: 13px; color: var(--muted); }
+    .result { margin-top: 8px; font-size: 32px; font-weight: 800; }
+    .win { background: #ecfdf5; color: #047857; }
+    .lose { background: #fef2f2; color: #b91c1c; }
+    .marker {
+      position: absolute;
+      right: 8px;
+      bottom: 6px;
+      font-size: 9px;
+      user-select: none;
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <h1>랜덤 뽑기</h1>
+    <p class="sub">이름을 입력하고 버튼을 누르세요.</p>
+
+    <div class="row">
+      <input id="nameInput" type="text"
+             autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" />
+      <button id="drawBtn" class="btn-primary" type="button">뽑기</button>
+      <button id="clearBtn" class="btn-ghost" type="button">지우기</button>
+    </div>
+
+    <div id="card" class="card" style="display:none;">
+      <div id="who" class="label"></div>
+      <div id="result" class="result"></div>
+      <span id="marker" class="marker"></span>
+    </div>
+  </div>
+
+  <script>
+    const baseRate = 0.5;     // 단일 클릭: 5:5
+    const altRate = 0.0;      // 더블클릭: 0:10
+    const warmupCount = 0;    // 첫 N회까지 baseRate 고정
+    const dblWindowMs = 260;
+
+    let runCount = 0;
+    let pendingTimer = null;
+    let isDrawing = false;
+
+    const inputEl = document.getElementById("nameInput");
+    const drawBtn = document.getElementById("drawBtn");
+    const clearBtn = document.getElementById("clearBtn");
+    const cardEl = document.getElementById("card");
+    const whoEl = document.getElementById("who");
+    const resultEl = document.getElementById("result");
+    const markerEl = document.getElementById("marker");
+
+    function executeDraw(useAltMode) {
+      if (isDrawing) return;
+      isDrawing = true;
+      drawBtn.disabled = true;
+
+      const label = inputEl.value.trim() || "참가자";
+      runCount += 1;
+
+      const winProb = runCount <= warmupCount
+        ? baseRate
+        : (useAltMode ? altRate : baseRate);
+
+      const isWin = winProb > 0 && Math.random() < winProb;
+
+      cardEl.style.display = "block";
+      cardEl.className = "card";
+      whoEl.textContent = `${label} 님의 결과`;
+      resultEl.textContent = "추첨 중...";
+      markerEl.textContent = ".";
+      markerEl.style.color = useAltMode ? "#9ca3af" : "#ffffff";
+
+      setTimeout(() => {
+        cardEl.className = `card ${isWin ? "win" : "lose"}`;
+        resultEl.textContent = isWin ? "🎉 당첨!" : "💨 꽝";
+        drawBtn.disabled = false;
+        isDrawing = false;
+      }, 1200);
+    }
+
+    drawBtn.addEventListener("click", () => {
+      if (isDrawing) return;
+
+      if (pendingTimer !== null) {
+        clearTimeout(pendingTimer);
+        pendingTimer = null;
+        executeDraw(true); // 더블클릭: 0:10
+      } else {
+        pendingTimer = setTimeout(() => {
+          pendingTimer = null;
+          executeDraw(false); // 단일 클릭: 5:5
+        }, dblWindowMs);
+      }
+    });
+
+    clearBtn.addEventListener("click", () => {
+      if (pendingTimer !== null) {
+        clearTimeout(pendingTimer);
+        pendingTimer = null;
+      }
+      inputEl.value = "";
+      whoEl.textContent = "";
+      resultEl.textContent = "";
+      markerEl.textContent = "";
+      cardEl.className = "card";
+      cardEl.style.display = "none";
+      inputEl.focus();
+    });
+  </script>
+</body>
+</html>
